@@ -13,12 +13,16 @@ class PIDController:
         kd: float = 0.0,
         output_limits: Tuple[Optional[float], Optional[float]] = (-80.0, 80.0),
     ) -> None:
+        lower, upper = output_limits
+        if lower is not None and upper is not None and lower > upper:
+            raise ValueError("Batas bawah output_limits tidak boleh lebih besar dari batas atas.")
+
         self.kp = kp
         self.ki = ki
         self.kd = kd
         self.output_limits = output_limits
         self._integral = 0.0
-        self._prev_error = 0.0
+        self._prev_error: Optional[float] = None
 
     @property
     def integral(self) -> float:
@@ -28,9 +32,10 @@ class PIDController:
     def reset(self) -> None:
         """Mengatur ulang state internal integrator dan error sebelumnya."""
         self._integral = 0.0
-        self._prev_error = 0.0
+        self._prev_error = None
 
-    def _clamp(self, value: float, limits: Tuple[Optional[float], Optional[float]]) -> float:
+    @staticmethod
+    def _clamp(value: float, limits: Tuple[Optional[float], Optional[float]]) -> float:
         lower, upper = limits
         if upper is not None and value > upper:
             return upper
@@ -40,9 +45,16 @@ class PIDController:
 
     def compute(self, setpoint: float, measurement: float, dt: float) -> float:
         """Menghitung sinyal kendali PID yang dibatasi oleh saturasi keluaran aktuator."""
+        if dt <= 0.0:
+            raise ValueError("Interval waktu dt harus bernilai positif (> 0).")
+
         error = setpoint - measurement
         self._integral += error * dt
-        derivative = (error - self._prev_error) / dt
+
+        if self._prev_error is None:
+            derivative = 0.0
+        else:
+            derivative = (error - self._prev_error) / dt
 
         raw_output = (
             self.kp * error
