@@ -1,0 +1,17 @@
+# .gitignore — berkas yang TIDAK boleh masuk repositori (Contoh 5.1 Modul Week 8)
+build/
+install/
+log/
+*.bag
+*.db3
+.env
+.vscode/
+
+# Python cache & artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
