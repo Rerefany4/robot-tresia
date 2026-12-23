@@ -64,8 +64,12 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    pid_no_aw = PIDController(kp=1.2, ki=1.0, kd=0.05, output_limits=(-80.0, 80.0), anti_windup=False)
-    pid_aw = PIDController(kp=1.2, ki=1.0, kd=0.05, output_limits=(-80.0, 80.0), anti_windup=True)
+    pid_no_aw = PIDController(
+        kp=1.2, ki=1.0, kd=0.05, output_limits=(-80.0, 80.0), anti_windup=False
+    )
+    pid_aw = PIDController(
+        kp=1.2, ki=1.0, kd=0.05, output_limits=(-80.0, 80.0), anti_windup=True
+    )
 
     data_no_aw = simulate_motor_response(pid_no_aw)
     data_aw = simulate_motor_response(pid_aw)
@@ -94,7 +98,9 @@ def main() -> None:
 
     if args.check:
         assert max_pwm_aw <= 80.0 + 1e-6, f"PWM melebihi batas keselamatan: {max_pwm_aw}"
-        assert max_int_aw < max_int_no_aw * 0.5, "Anti-windup harus menekan akumulasi integral secara signifikan."
+        assert max_int_aw < max_int_no_aw * 0.5, (
+            "Anti-windup harus menekan akumulasi integral secara signifikan."
+        )
         assert abs(vel_rec_aw - 30.0) < abs(vel_rec_no_aw - 30.0), (
             "Pemulihan setpoint dengan anti-windup seharusnya lebih cepat."
         )
