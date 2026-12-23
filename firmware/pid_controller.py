@@ -8,9 +8,9 @@ class PIDController:
 
     def __init__(
         self,
-        kp: float = 1.0,
-        ki: float = 0.0,
-        kd: float = 0.0,
+        kp: float = 1.2,
+        ki: float = 0.4,
+        kd: float = 0.05,
         output_limits: Tuple[Optional[float], Optional[float]] = (-80.0, 80.0),
     ) -> None:
         lower, upper = output_limits
