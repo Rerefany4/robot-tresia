@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from typing import Dict, List
 
 from firmware.pid_controller import PIDController
 
@@ -14,7 +13,7 @@ def simulate_motor_response(
     dt: float = 0.02,
     plant_gain: float = 1.0,
     time_constant: float = 0.4,
-) -> Dict[str, List[float]]:
+) -> dict[str, list[float]]:
     """Mensimulasikan kecepatan motor (RPM) terhadap perubahan setpoint bertingkat.
 
     Profil setpoint (dengan batas aman aktuator PWM ±80%, maks steady-state 80 RPM):
@@ -25,11 +24,11 @@ def simulate_motor_response(
     steps = int(duration / dt)
     velocity = 0.0
 
-    times: List[float] = []
-    setpoints: List[float] = []
-    velocities: List[float] = []
-    outputs: List[float] = []
-    integrals: List[float] = []
+    times: list[float] = []
+    setpoints: list[float] = []
+    velocities: list[float] = []
+    outputs: list[float] = []
+    integrals: list[float] = []
 
     for step in range(steps):
         t = step * dt

@@ -1,7 +1,5 @@
 """Pengendali PID (Proportional-Integral-Derivative) untuk kendali kecepatan motor robot."""
 
-from typing import Optional, Tuple
-
 
 class PIDController:
     """Implementasi pengendali PID diskrit dengan saturasi PWM dan anti-windup.
@@ -16,9 +14,9 @@ class PIDController:
         kp: float = 1.2,
         ki: float = 0.4,
         kd: float = 0.05,
-        output_limits: Tuple[Optional[float], Optional[float]] = (-80.0, 80.0),
+        output_limits: tuple[float | None, float | None] = (-80.0, 80.0),
         anti_windup: bool = True,
-        integral_limits: Tuple[Optional[float], Optional[float]] = (None, None),
+        integral_limits: tuple[float | None, float | None] = (None, None),
     ) -> None:
         lower, upper = output_limits
         if lower is not None and upper is not None and lower > upper:
@@ -35,7 +33,7 @@ class PIDController:
         self.anti_windup = anti_windup
         self.integral_limits = integral_limits
         self._integral = 0.0
-        self._prev_error: Optional[float] = None
+        self._prev_error: float | None = None
 
     @property
     def integral(self) -> float:
@@ -48,7 +46,7 @@ class PIDController:
         self._prev_error = None
 
     @staticmethod
-    def _clamp(value: float, limits: Tuple[Optional[float], Optional[float]]) -> float:
+    def _clamp(value: float, limits: tuple[float | None, float | None]) -> float:
         lower, upper = limits
         if upper is not None and value > upper:
             return upper
