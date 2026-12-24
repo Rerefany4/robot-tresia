@@ -3,37 +3,36 @@
 from __future__ import annotations
 
 import argparse
-from typing import Dict, List
 
 from firmware.pid_controller import PIDController
 
 
 def simulate_motor_response(
     controller: PIDController,
-    duration: float = 8.0,
+    duration: float = 10.0,
     dt: float = 0.02,
-    plant_gain: float = 1.25,
-    time_constant: float = 0.5,
-) -> Dict[str, List[float]]:
+    plant_gain: float = 1.0,
+    time_constant: float = 0.4,
+) -> dict[str, list[float]]:
     """Mensimulasikan kecepatan motor (RPM) terhadap perubahan setpoint bertingkat.
 
-    Profil setpoint:
-    - t < 4.0 s : 100.0 RPM (memicu saturasi PWM ±80% pada awal akselerasi)
-    - t >= 4.0 s: 20.0 RPM (menguji kecepatan pemulihan dari saturasi)
+    Profil setpoint (dengan batas aman aktuator PWM ±80%, maks steady-state 80 RPM):
+    - t < 4.0 s : 110.0 RPM (di atas kapasitas saturasi aktuator -> memicu windup)
+    - t >= 4.0 s: 30.0 RPM (menguji kecepatan pemulihan saat setpoint diturunkan)
     """
     controller.reset()
     steps = int(duration / dt)
     velocity = 0.0
 
-    times: List[float] = []
-    setpoints: List[float] = []
-    velocities: List[float] = []
-    outputs: List[float] = []
-    integrals: List[float] = []
+    times: list[float] = []
+    setpoints: list[float] = []
+    velocities: list[float] = []
+    outputs: list[float] = []
+    integrals: list[float] = []
 
     for step in range(steps):
         t = step * dt
-        setpoint = 100.0 if t < 4.0 else 20.0
+        setpoint = 110.0 if t < 4.0 else 30.0
         control_pwm = controller.compute(setpoint=setpoint, measurement=velocity, dt=dt)
 
         # Dinamika plant orde-1: dv/dt = (K * u - v) / tau
@@ -60,26 +59,51 @@ def main() -> None:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Verifikasi batas keselamatan keluaran PWM dan kestabilan respon.",
+        help="Verifikasi batas keselamatan PWM dan efektivitas fitur anti-windup.",
     )
     args = parser.parse_args()
 
-    pid = PIDController(kp=1.2, ki=0.4, kd=0.05, output_limits=(-80.0, 80.0))
-    data = simulate_motor_response(pid)
+    pid_no_aw = PIDController(
+        kp=1.2, ki=1.0, kd=0.05, output_limits=(-80.0, 80.0), anti_windup=False
+    )
+    pid_aw = PIDController(
+        kp=1.2, ki=1.0, kd=0.05, output_limits=(-80.0, 80.0), anti_windup=True
+    )
 
-    peak_vel = max(data["velocity"])
-    final_vel = data["velocity"][-1]
-    max_pwm = max(abs(u) for u in data["output"])
-    max_int = max(abs(i) for i in data["integral"])
+    data_no_aw = simulate_motor_response(pid_no_aw)
+    data_aw = simulate_motor_response(pid_aw)
 
-    print(f"Peak velocity   : {peak_vel:.2f} RPM")
-    print(f"Final velocity  : {final_vel:.2f} RPM (target: 20.00 RPM)")
-    print(f"Max |PWM|       : {max_pwm:.2f}% (limit: 80.00%)")
-    print(f"Max |Integral|  : {max_int:.2f}")
+    max_int_no_aw = max(abs(i) for i in data_no_aw["integral"])
+    max_int_aw = max(abs(i) for i in data_aw["integral"])
+    final_vel_no_aw = data_no_aw["velocity"][-1]
+    final_vel_aw = data_aw["velocity"][-1]
+    max_pwm_aw = max(abs(u) for u in data_aw["output"])
+
+    # Evaluasi kecepatan pemulihan pada t = 5.5 s (1.5 s setelah setpoint turun ke 30 RPM)
+    idx_recovery = int(5.5 / 0.02)
+    vel_rec_no_aw = data_no_aw["velocity"][idx_recovery]
+    vel_rec_aw = data_aw["velocity"][idx_recovery]
+
+    print("=== Perbandingan Respon PID (Tanpa vs Dengan Anti-Windup) ===")
+    print(
+        f"Tanpa Anti-Windup  -> Max |Integral|: {max_int_no_aw:6.2f} | "
+        f"v(5.5s): {vel_rec_no_aw:5.2f} RPM | Final: {final_vel_no_aw:5.2f} RPM"
+    )
+    print(
+        f"Dengan Anti-Windup -> Max |Integral|: {max_int_aw:6.2f} | "
+        f"v(5.5s): {vel_rec_aw:5.2f} RPM | Final: {final_vel_aw:5.2f} RPM"
+    )
+    print(f"Max |PWM| (Anti-Windup): {max_pwm_aw:.2f}% (limit: 80.00%)")
 
     if args.check:
-        assert max_pwm <= 80.0 + 1e-6, f"PWM melebihi batas keselamatan: {max_pwm}"
-        print("PWM saturation safety check PASSED.")
+        assert max_pwm_aw <= 80.0 + 1e-6, f"PWM melebihi batas keselamatan: {max_pwm_aw}"
+        assert max_int_aw < max_int_no_aw * 0.5, (
+            "Anti-windup harus menekan akumulasi integral secara signifikan."
+        )
+        assert abs(vel_rec_aw - 30.0) < abs(vel_rec_no_aw - 30.0), (
+            "Pemulihan setpoint dengan anti-windup seharusnya lebih cepat."
+        )
+        print("Safety & anti-windup simulation check PASSED.")
 
 
 if __name__ == "__main__":
